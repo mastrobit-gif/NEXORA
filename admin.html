@@ -147,16 +147,10 @@ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){status.textContent='Supabase configur
     message.textContent='Contacting Supabase Auth…';
     try{
       const redirect=new URL('/admin?recovery=1',cfg.siteUrl||location.origin).toString();
-      const response=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/recover?redirect_to='+encodeURIComponent(redirect),{
-        method:'POST',
-        headers:{'Content-Type':'application/json','apikey':cfg.supabaseAnonKey},
-        body:JSON.stringify({email})
-      });
-      if(!response.ok){
-        let detail='';
-        try{const data=await response.json();detail=data.msg||data.message||data.error_description||data.error||''}catch(_){}
-        throw new Error(detail||('Supabase returned HTTP '+response.status));
-      }
+      const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+      const client=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+      const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirect});
+      if(error)throw error;
       message.textContent='If this address is registered, Supabase has accepted the password-reset request. Check your inbox and spam folder.';
     }catch(error){
       message.textContent='Password reset request failed: '+(error.message||'Please try again.');
