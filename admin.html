@@ -73,8 +73,20 @@ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){status.textContent='Supabase configur
  $('#reset').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();const button=$('#reset');const email=$('#loginForm').elements.email.value.trim();if(!email){say('#loginMsg','Enter the administrator email address first.');$('#loginForm').elements.email.focus();return}button.disabled=true;button.textContent='Sending reset email…';say('#loginMsg','Contacting Supabase Auth…');try{const recoveryRedirect=new URL('/admin.html?recovery=1',cfg.siteUrl||location.origin).toString();const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:recoveryRedirect});if(error)throw error;say('#loginMsg','Supabase accepted the request, but delivery is not confirmed. The built-in email service only sends to addresses on this project's Supabase organization team and is limited to 2 emails per hour. No external email provider is configured.')}catch(err){say('#loginMsg','Password reset request failed: '+(err.message||'Unknown error'));}finally{button.disabled=false;button.textContent='Email me a reset link';}});
  $('#recoveryForm').onsubmit=async e=>{e.preventDefault();const f=e.target,p=f.elements.password.value;if(p.length<10||p!==f.elements.confirm.value){say('#recoveryMsg','Passwords must match and contain at least 10 characters.');return}const {error}=await sb.auth.updateUser({password:p});if(error){say('#recoveryMsg',error.message);return}say('#recoveryMsg','Password updated. Sign in using your new password.');await sb.auth.signOut();history.replaceState({},'', '/admin');await render(null)};
  $('#logout').onclick=async()=>{await sb.auth.signOut();await render(null)};
- sb.auth.onAuthStateChange(async(event,s)=>{if(event==='PASSWORD_RECOVERY'){login.classList.add('hidden');workspace.classList.add('hidden');recovery.classList.remove('hidden');status.textContent='Secure password reset session.'}else if(event==='SIGNED_OUT'){await render(null)}});
- const {data:{session:s}}=await sb.auth.getSession();if(new URLSearchParams(location.search).has('recovery')&&s){recovery.classList.remove('hidden');login.classList.add('hidden');status.textContent='Secure password reset session.'}else await render(s);
+ const recoveryRequested=new URLSearchParams(location.search).get('recovery')==='1';
+ sb.auth.onAuthStateChange((event,s)=>{
+  if(event==='PASSWORD_RECOVERY'){
+   login.classList.add('hidden');workspace.classList.add('hidden');recovery.classList.remove('hidden');status.textContent='Secure password reset session.';
+  }else if(event==='SIGNED_OUT'&&!recoveryRequested){render(null)}
+ });
+ // Wait for Supabase URL detection / PKCE code exchange before choosing the screen.
+ const {data:{session:s},error:sessionError}=await sb.auth.getSession();
+ if(recoveryRequested){
+  login.classList.add('hidden');workspace.classList.add('hidden');recovery.classList.remove('hidden');
+  status.textContent=sessionError?'Recovery link detected, but the secure session could not be read. Request a fresh reset link.':(s?'Secure password reset session.':'Recovery link opened. The reset form is ready, but the recovery session is missing or expired. Request a fresh reset link.');
+ }else{
+  await render(s);
+ }
 }
 </script>
 <script>
