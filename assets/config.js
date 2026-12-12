@@ -1,0 +1,1 @@
+window.NEXORA_CONFIG={supabaseUrl:"https://kelesxjrjlkukkddpleh.supabase.co",supabaseAnonKey:"sb_publishable_6KXMRD8Ia9NZcgpJlsnhFQ_uNm3k9SY",publicFunctionUrl:"https://kelesxjrjlkukkddpleh.supabase.co/functions/v1/nexora-public",paypalUrl:"https://www.paypal.me/SusanHergenrother",contactEmail:"SUSANHERGENROTHER@yahoo.com"};
