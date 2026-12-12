@@ -76,4 +76,56 @@ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){status.textContent='Supabase configur
  sb.auth.onAuthStateChange(async(event,s)=>{if(event==='PASSWORD_RECOVERY'){login.classList.add('hidden');workspace.classList.add('hidden');recovery.classList.remove('hidden');status.textContent='Secure password reset session.'}else if(event==='SIGNED_OUT'){await render(null)}});
  const {data:{session:s}}=await sb.auth.getSession();if(new URLSearchParams(location.search).has('recovery')&&s){recovery.classList.remove('hidden');login.classList.add('hidden');status.textContent='Secure password reset session.'}else await render(s);
 }
+</script>
+<script>
+/* Recovery fallback: keep the reset action responsive even if the Supabase JS module fails to initialize. */
+(function(){
+  const button=document.getElementById('reset');
+  const form=document.getElementById('loginForm');
+  const message=document.getElementById('loginMsg');
+  if(!button||!form||!message)return;
+  button.addEventListener('click',async function(event){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const email=(form.elements.email.value||'').trim();
+    if(!email){
+      message.textContent='Enter the administrator email address first.';
+      form.elements.email.focus();
+      return;
+    }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+      message.textContent='Enter a valid administrator email address.';
+      form.elements.email.focus();
+      return;
+    }
+    const cfg=window.NEXORA_CONFIG||{};
+    if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){
+      message.textContent='Password reset is unavailable: Supabase configuration did not load. Refresh the page and try again.';
+      return;
+    }
+    const original=button.textContent;
+    button.disabled=true;
+    button.textContent='Sending reset email…';
+    message.textContent='Contacting Supabase Auth…';
+    try{
+      const redirect=new URL('/admin.html?recovery=1',cfg.siteUrl||location.origin).toString();
+      const response=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/recover?redirect_to='+encodeURIComponent(redirect),{
+        method:'POST',
+        headers:{'Content-Type':'application/json','apikey':cfg.supabaseAnonKey},
+        body:JSON.stringify({email})
+      });
+      if(!response.ok){
+        let detail='';
+        try{const data=await response.json();detail=data.msg||data.message||data.error_description||data.error||''}catch(_){}
+        throw new Error(detail||('Supabase returned HTTP '+response.status));
+      }
+      message.textContent='If this address is registered, Supabase has accepted the password-reset request. Check your inbox and spam folder.';
+    }catch(error){
+      message.textContent='Password reset request failed: '+(error.message||'Please try again.');
+    }finally{
+      button.disabled=false;
+      button.textContent=original;
+    }
+  },true);
+})();
 </script></body></html>
