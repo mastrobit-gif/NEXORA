@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111f"><title>NEXORA Payment Status</title><link rel="stylesheet" href="/assets/styles.css"><style>.return-wrap{max-width:760px;margin:8vh auto;padding:30px}.return-card{background:#0d1b2c;border:1px solid #1c354d;border-radius:20px;padding:30px}.return-card a{color:var(--cyan)}.download{display:block;padding:14px;border:1px solid #29435c;border-radius:10px;margin:10px 0}.return-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}</style></head><body><header class="top"><a class="brand" href="/">NEXORA<span>✦</span></a><nav><a href="/">Back to store</a></nav></header><main class="return-wrap"><div class="eyebrow">ORDER CONFIRMATION</div><section class="return-card"><h1 id="title">Checking your payment…</h1><p id="message" class="muted">Please keep this page open while we verify the payment.</p><div id="downloads"></div><div class="return-actions"><button class="btn primary" id="refresh">Check payment again</button><a class="btn secondary" href="/">Return to NEXORA</a></div></section></main><script src="/assets/config.js"></script><script type="module">
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+const cfg=window.NEXORA_CONFIG||{},sb=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey),params=new URLSearchParams(location.search),provider=params.get("provider"),order=params.get("order");
+const $=id=>document.getElementById(id);
+async function run(){ $("title").textContent="Checking your payment…";$("message").textContent="";$("downloads").innerHTML="";
+ const {data:{session}}=await sb.auth.getSession();if(!session){$("title").textContent="Sign in to view your order";$("message").textContent="Use the same customer account you used at checkout. Your payment will remain linked to that account.";return}
+ if(!order){$("title").textContent="Order reference missing";$("message").textContent="Return to the store and check your account." ;return}
+ const base=cfg.supabaseUrl+"/functions/v1/nexora-payments",headers={"Authorization":"Bearer "+session.access_token,"apikey":cfg.supabaseAnonKey,"Content-Type":"application/json"};
+ try{
+  if(provider==="paypal"){const r=await fetch(base+"/capture/paypal",{method:"POST",headers,body:JSON.stringify({order_id:order})});const d=await r.json();if(!r.ok)throw Error(d.error||"PayPal capture is not complete.");}
+  const sr=await fetch(base+"/status?order_id="+encodeURIComponent(order),{headers});const sd=await sr.json();if(!sr.ok)throw Error(sd.error||"Could not check order status.");
+  if(!["paid","fulfilled"].includes(sd.order.status)){ $("title").textContent="Payment is still processing";$("message").textContent="Your order is "+sd.order.status+". For crypto payments, the provider may take a little time to confirm. Select Check payment again shortly.";return}
+  $("title").textContent="Payment confirmed";$("message").textContent="Your NEXORA purchase is confirmed. Your private download links are below.";
+  const dr=await fetch(base+"/downloads?order_id="+encodeURIComponent(order),{headers});const dd=await dr.json();if(!dr.ok)throw Error(dd.error||"Could not load downloads.");
+  $("downloads").innerHTML=(dd.downloads||[]).map(x=>'<a class="download" href="'+x.url+'" target="_blank" rel="noopener">Download '+String(x.file_name).replace(/[&<>"]/g,"")+' <span class="muted">· link expires in 10 minutes</span></a>').join("")||'<p class="muted">Your payment is confirmed, but this product has no downloadable asset attached yet. Contact NEXORA support.</p>';
+ }catch(e){$("title").textContent="We could not complete the check";$("message").textContent=e.message}
+}
+$("refresh").onclick=run;run();
+</script></body></html>
